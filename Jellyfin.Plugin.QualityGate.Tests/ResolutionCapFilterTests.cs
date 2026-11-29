@@ -625,6 +625,41 @@ public class ResolutionCapFilterTests : IDisposable
         _mediaSourceManagerMock.Verify(m => m.GetMediaStreams(lowResVersionId), Times.Never);
     }
 
+    /// <summary>Routes under /Videos that carry subtitles or trickplay thumbnails, not video.</summary>
+    public static TheoryData<string> NonVideoRoutes => new TheoryData<string>
+    {
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/Stream.srt",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/Stream.vtt",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/600000000/Stream.js",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/subtitles.m3u8",
+        "/Videos/11111111-1111-1111-1111-111111111111/Trickplay/320/tiles.m3u8",
+        "/jellyfin/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/Stream.srt",
+    };
+
+    [Theory]
+    [MemberData(nameof(NonVideoRoutes))]
+    public async Task OverCapItem_SubtitlesAndTrickplayAreNotRefused(string path)
+    {
+        UseCappedPolicy();
+        SetItemHeight(2160);
+
+        var httpContext = CreateHttpContext(path, userId: Guid.NewGuid());
+
+        var (allowed, context) = await RunResourceAsync(httpContext);
+
+        AssertAllowed(allowed, context);
+        _mediaSourceManagerMock.Verify(m => m.GetMediaStreams(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/stream.mkv")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/Subtitles/master.m3u8")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/Stream.srt/stream.mkv")]
+    public void VideoRoutes_AreStillDelivery(string path)
+    {
+        Assert.True(ResolutionCapFilter.IsMediaDeliveryRequest(path));
+    }
+
     // --- requests the filter must not touch ---
 
     [Fact]

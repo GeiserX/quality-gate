@@ -8,6 +8,7 @@ using System.Net.Mime;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.QualityGate.Configuration;
 using Jellyfin.Extensions.Json;
@@ -939,6 +940,19 @@ public class ResolutionCapFilter : IAsyncResourceFilter, IAsyncResultFilter
     }
 
     /// <summary>
+    /// Routes under /Videos/{itemId} that carry no video, although their paths contain "/stream." or
+    /// ".m3u8" like the delivery routes do: a subtitle in any format
+    /// (/Videos/{id}/{mediaSourceId}/Subtitles/{index}[/{startPositionTicks}]/Stream.{format}), the HLS
+    /// subtitle playlist (.../Subtitles/{index}/subtitles.m3u8) and the trickplay tile playlist
+    /// (/Videos/{id}/Trickplay/{width}/tiles.m3u8). Matched by their full shape up to the end of the path,
+    /// so no video route can pass for one.
+    /// </summary>
+    private static readonly Regex NonVideoRoute = new(
+        @"/Videos/[^/]+/[^/]+/Subtitles/\d+/(?:\d+/)?(?:Stream\.[A-Za-z0-9]+|subtitles\.m3u8)$|/Videos/[^/]+/Trickplay/\d+/tiles\.m3u8$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        TimeSpan.FromMilliseconds(100));
+
+    /// <summary>
     /// Checks whether a path is one of the routes that hand back media bytes or a playlist.
     /// </summary>
     /// <param name="path">The request path.</param>
@@ -948,6 +962,11 @@ public class ResolutionCapFilter : IAsyncResourceFilter, IAsyncResultFilter
         if (IsOriginalFileRequest(path))
         {
             return true;
+        }
+
+        if (NonVideoRoute.IsMatch(path))
+        {
+            return false;
         }
 
         // /Audio is included because its stream routes never check the item type: asking for a
