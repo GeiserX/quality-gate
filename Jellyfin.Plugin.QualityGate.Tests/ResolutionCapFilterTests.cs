@@ -625,6 +625,59 @@ public class ResolutionCapFilterTests : IDisposable
         _mediaSourceManagerMock.Verify(m => m.GetMediaStreams(lowResVersionId), Times.Never);
     }
 
+    /// <summary>Routes under /Videos that carry subtitles or trickplay thumbnails, not video.</summary>
+    public static TheoryData<string> NonVideoRoutes => new TheoryData<string>
+    {
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/Stream.srt",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/Stream.vtt",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/Stream.vtt/",
+        "/videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/subtitles/4/0/stream.vtt",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/600000000/Stream.js",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/Stream.dvb_subtitle",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/Stream.dvb-teletext",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/subtitles.m3u8",
+        "/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/subtitles.m3u8/",
+        "/Videos/11111111-1111-1111-1111-111111111111/Trickplay/320/tiles.m3u8",
+        "/Videos/11111111-1111-1111-1111-111111111111/Trickplay/320/tiles.m3u8/",
+        "/videos/11111111-1111-1111-1111-111111111111/trickplay/320/tiles.m3u8",
+        "/jellyfin/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/Stream.srt",
+    };
+
+    [Theory]
+    [MemberData(nameof(NonVideoRoutes))]
+    public async Task OverCapItem_SubtitlesAndTrickplayAreNotRefused(string path)
+    {
+        UseCappedPolicy();
+        SetItemHeight(2160);
+
+        var httpContext = CreateHttpContext(path, userId: Guid.NewGuid());
+
+        var (allowed, context) = await RunResourceAsync(httpContext);
+
+        AssertAllowed(allowed, context);
+        _mediaSourceManagerMock.Verify(m => m.GetMediaStreams(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/stream.mkv")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/Subtitles/master.m3u8")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/master.m3u8")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/master.m3u8")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Other/4/0/Stream.srt")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/abc/Stream.vtt")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/abc/Stream.vtt")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/0/Stream.srt/stream.mkv")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/11111111111111111111111111111111/Subtitles/4/Stream.vtt\n")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/Trickplay/320/master.m3u8")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/Other/320/tiles.m3u8")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/Trickplay/abc/tiles.m3u8")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/Trickplay/320/tiles.m3u8/stream.mkv")]
+    [InlineData("/Videos/11111111-1111-1111-1111-111111111111/Trickplay/320/tiles.m3u8\n")]
+    public void VideoRoutes_AreStillDelivery(string path)
+    {
+        Assert.True(ResolutionCapFilter.IsMediaDeliveryRequest(path));
+    }
+
     // --- requests the filter must not touch ---
 
     [Fact]

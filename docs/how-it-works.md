@@ -130,6 +130,11 @@ The filter refuses an over-cap item with `403` on:
 | `/Audio/.../stream` | The audio routes never check item type, so asking for a video item through them returns that video's original file |
 | `/Items/{id}/File`, `/Items/{id}/Download` | Return the original outright, with no transcode parameter that could bring it down |
 
+Subtitle and trickplay routes are not refused, although their paths look like the ones above:
+`/Videos/{id}/{mediaSourceId}/Subtitles/{index}[/{startPositionTicks}]/Stream.{format}`, the HLS subtitle playlist
+`.../Subtitles/{index}/subtitles.m3u8` and the trickplay tile playlist `/Videos/{id}/Trickplay/{width}/tiles.m3u8` carry
+text or thumbnails, never video. They are matched by their full shape, so a video route cannot pass for one.
+
 For `File` and `Download` the route id is the only identity that matters, because those actions
 take no media source parameter at all. Measuring a caller-supplied `mediaSourceId` there would
 let a capped user name a 480p sibling and be handed the 4K original. On every other delivery
