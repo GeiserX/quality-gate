@@ -89,7 +89,7 @@ namespace Jellyfin.Plugin.QualityGate.Filters;
 /// something the library said, and allowing the request would hand over exactly the bytes the
 /// cap exists to withhold.
 /// </summary>
-public class ResolutionCapFilter : IAsyncResourceFilter, IAsyncResultFilter
+public partial class ResolutionCapFilter : IAsyncResourceFilter, IAsyncResultFilter
 {
     /// <summary>
     /// The claim Jellyfin 12 issues for the authenticated user, holding a "N"-format Guid.
@@ -944,13 +944,14 @@ public class ResolutionCapFilter : IAsyncResourceFilter, IAsyncResultFilter
     /// ".m3u8" like the delivery routes do: a subtitle in any format
     /// (/Videos/{id}/{mediaSourceId}/Subtitles/{index}[/{startPositionTicks}]/Stream.{format}), the HLS
     /// subtitle playlist (.../Subtitles/{index}/subtitles.m3u8) and the trickplay tile playlist
-    /// (/Videos/{id}/Trickplay/{width}/tiles.m3u8). Matched by their full shape up to the end of the path,
-    /// so no video route can pass for one.
+    /// (/Videos/{id}/Trickplay/{width}/tiles.m3u8). Matched by their full shape up to the end of the path
+    /// (allowing an optional trailing slash to match ASP.NET Core routing), so no video route can pass for one.
     /// </summary>
-    private static readonly Regex NonVideoRoute = new(
-        @"/Videos/[^/]+/[^/]+/Subtitles/\d+/(?:\d+/)?(?:Stream\.[A-Za-z0-9]+|subtitles\.m3u8)$|/Videos/[^/]+/Trickplay/\d+/tiles\.m3u8$",
+    [GeneratedRegex(
+        @"/Videos/[^/]+/[^/]+/Subtitles/\d+/(?:\d+/)?(?:Stream\.[A-Za-z0-9_-]+|subtitles\.m3u8)/?\z|/Videos/[^/]+/Trickplay/\d+/tiles\.m3u8/?\z",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-        TimeSpan.FromMilliseconds(100));
+        matchTimeoutMilliseconds: 100)]
+    private static partial Regex NonVideoRoute();
 
     /// <summary>
     /// Checks whether a path is one of the routes that hand back media bytes or a playlist.
@@ -964,22 +965,40 @@ public class ResolutionCapFilter : IAsyncResourceFilter, IAsyncResultFilter
             return true;
         }
 
-        if (NonVideoRoute.IsMatch(path))
-        {
-            return false;
-        }
-
         // /Audio is included because its stream routes never check the item type: asking for a
         // video item through them returns that video's original file.
-        var isMediaRoute = path.Contains("/Videos/", StringComparison.OrdinalIgnoreCase)
+        var isVideosRoute = path.Contains("/Videos/", StringComparison.OrdinalIgnoreCase);
+        var isMediaRoute = isVideosRoute
                         || path.Contains("/Audio/", StringComparison.OrdinalIgnoreCase);
 
-        return isMediaRoute
+        var isDelivery = isMediaRoute
             && (path.EndsWith("/stream", StringComparison.OrdinalIgnoreCase)
                 || path.Contains("/stream.", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("/universal", StringComparison.OrdinalIgnoreCase)
                 || path.Contains(".m3u8", StringComparison.OrdinalIgnoreCase)
                 || path.Contains("/hls1/", StringComparison.OrdinalIgnoreCase));
+
+        if (!isDelivery)
+        {
+            return false;
+        }
+
+        if (isVideosRoute)
+        {
+            try
+            {
+                if (NonVideoRoute().IsMatch(path))
+                {
+                    return false;
+                }
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                // Fail closed: keep treating the request as delivery if the regex times out.
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
