@@ -1,6 +1,6 @@
 name: "QualityGate"
 guid: "9cab70ca-0af3-4d3a-adab-6a0df2496a33"
-version: "3.9.1.0"
+version: "3.9.2.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 owner: "GeiserX"
@@ -11,6 +11,10 @@ imageUrl: "https://raw.githubusercontent.com/GeiserX/quality-gate/main/docs/imag
 artifacts:
   - Jellyfin.Plugin.QualityGate.dll
 changelog: |
+  ## v3.9.2.0
+  - Stop refusing subtitles and trickplay playlists of over-cap items: subtitle stream routes,
+    HLS subtitle playlists (`subtitles.m3u8`), and trickplay tile playlists (`tiles.m3u8`) under
+    `/Videos/` are no longer treated as video delivery and answered with 403 (#76, thanks @Zeeno-atl)
   ## v3.9.1.0
   - BEHAVIOUR CHANGE: a user whose assignment or default policy names a deleted, disabled or
     mistyped policy is now refused playback until it points at an enabled policy. So are API key
