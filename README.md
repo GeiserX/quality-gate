@@ -6,6 +6,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/GeiserX/quality-gate?style=flat-square" alt="License"></a>
   <a href="https://github.com/GeiserX/quality-gate/stargazers"><img src="https://img.shields.io/github/stars/GeiserX/quality-gate?style=flat-square&logo=github" alt="GitHub Stars"></a>
   <a href="https://codecov.io/gh/GeiserX/quality-gate"><img src="https://img.shields.io/codecov/c/github/GeiserX/quality-gate?style=flat-square" alt="Coverage"></a>
+  <a href="https://owndata.club/projects/jellyfin/"><img src="https://owndata.club/assets/badge/member.svg" alt="Member of OwnDataClub"></a>
 </p>
 
 **Quality Gate** is a Jellyfin plugin that caps the video height each user can be served: 480p, 720p, 1080p, 1440p or 4K, per user or as a default for everyone. The cap is measured on the file's real video stream, so a rename, a re-encode or a symlink does not get around it. Media above the cap arrives as a capped transcode, or as a smaller version of the same item when one exists, and the original file is refused.
