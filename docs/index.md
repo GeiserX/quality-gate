@@ -115,6 +115,10 @@ flowchart LR
 - What changed between versions: the [releases on GitHub](https://github.com/GeiserX/quality-gate/releases). Building from source and cutting a release: [Development](development.md).
 - The encoder and the rest of the family: [Related projects](related.md).
 
+## Support this project
+
+See [Support this project](support.md) for hosting offers and ways to fund development.
+
 ## License
 
 Quality Gate is released under the [GPL-3.0-or-later](https://github.com/GeiserX/quality-gate/blob/main/LICENSE) license. Thanks to [Jellyfin](https://jellyfin.org) and its plugin community.
