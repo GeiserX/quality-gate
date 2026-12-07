@@ -115,9 +115,9 @@ flowchart LR
 - What changed between versions: the [releases on GitHub](https://github.com/GeiserX/quality-gate/releases). Building from source and cutting a release: [Development](development.md).
 - The encoder and the rest of the family: [Related projects](related.md).
 
-## Support this project
+## Useful tools & discounts
 
-See [Support this project](support.md) for hosting offers and ways to fund development.
+Need a place to run the Jellyfin server that Quality Gate plugs into? See [Tools & Discounts](tools.md).
 
 ## License
 
