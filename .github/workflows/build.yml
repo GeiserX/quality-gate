@@ -141,10 +141,6 @@ jobs:
         with:
           path: site
 
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
-
   # Publishing the manifest must not depend on cutting a release. The Pages deploy lives in the
   # build job, which is gated on should_release, so a manifest-only fix could never reach
   # geiserx.github.io: on 2026-08-28 the corrected plugin GUID merged, the workflow finished in
@@ -154,9 +150,6 @@ jobs:
     needs: [check-version]
     if: needs.check-version.outputs.should_release == 'false'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -208,6 +201,23 @@ jobs:
         with:
           path: site
 
+  # Deploy in a separate job after upload-pages-artifact completes. Running deploy-pages
+  # immediately in the same job can race GitHub's artifact indexing and fail with
+  # "No artifacts named github-pages were found".
+  deploy-pages:
+    needs: [build, publish-manifest]
+    if: >-
+      always() &&
+      (needs.build.result == 'success' || needs.publish-manifest.result == 'success') &&
+      needs.build.result != 'failure' &&
+      needs.publish-manifest.result != 'failure' &&
+      needs.build.result != 'cancelled' &&
+      needs.publish-manifest.result != 'cancelled'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
