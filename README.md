@@ -21,7 +21,7 @@ Jellyfin's own limit is a bitrate for remote clients, not a height: a low-bitrat
 - Per-user policies: assign one per user, set a default for everyone else, or mark a user unrestricted.
 - A capped user cannot direct-play, stream, download or fetch the original file; one legacy HLS segment route is a documented exception.
 - Smaller copies play as they are: keep a 720p encode beside each original and capped viewers get it without a transcode.
-- One film, two qualities: optional version grouping shows `Film.mkv` and `Film - 720p.mkv` as one film with two versions, in movies libraries, rebuilt on every scan.
+- One film, two qualities: optional version grouping shows `Film.mkv` and `Film - 720p.mkv` as one film with two versions, in movies and shows libraries (one episode, two versions), rebuilt on every scan.
 - API keys and anonymous requests can be held to a policy of their own.
 - Encode priority for [quality-gate-encoder](https://github.com/GeiserX/quality-gate-encoder): the copies your capped viewers are about to watch are encoded first.
 - A different intro video per policy, and a log line for every decision naming the user, the cap and the policy.

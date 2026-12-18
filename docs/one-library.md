@@ -40,7 +40,7 @@ time, which is what this resolver does. It runs on every scan, so it persists.
 In **Dashboard, Plugins, QualityGate**, under **Version Grouping**:
 
 1. Tick **Enable version grouping**.
-2. Optionally list **library paths**, one per line. Leave empty to apply to every movie library.
+2. Optionally list **library paths**, one per line. Leave empty to apply to every movie and TV library.
 3. Set the **suffixes** that mark an encoded copy, one per line. Leave the box empty to use the
    default, ` - 720p`, including the leading space and hyphen.
 4. Save, then run a library scan.
@@ -94,7 +94,7 @@ It hands the folder straight back to Jellyfin's normal resolvers, changing nothi
 these is true:
 
 - Version grouping is switched off.
-- The library is not a **movies** library.
+- The library is neither a **movies** nor a **shows** library.
 - The folder is not under one of your configured paths.
 - The folder holds fewer than two files.
 - The folder contains a `.iso`, `.img` or `.strm` file. Jellyfin inspects these to set
@@ -123,14 +123,26 @@ accepted. Matching is case-sensitive except on Windows.
 Use the path Jellyfin sees. Inside Docker that is the container path, `/media/Films`, not the
 host path.
 
-## Television is already handled
+## Television
 
-This resolver applies to movie libraries only, and TV needs nothing.
+Jellyfin groups the versions of an episode by the season and episode number it parses from each
+file name. That fails in two ways, and the resolver fixes both in shows libraries:
 
-Jellyfin groups episodes natively by parsed episode number rather than by folder name, so
-`S06E01.mkv` and `S06E01 - 720p.mkv` in the same season folder already become one episode with
-two versions. Switching this on will not change your shows, and you do not need to enable it
-for them.
+- **The original's name has no number Jellyfin trusts.** `T7/09 Title.mkv` gives no key, so
+  `09 Title - 720p.mp4` stays an episode of its own, and Jellyfin often reads the `720` of the
+  suffix as its episode number.
+- **Only the copy names a resolution.** When both files do get the same key, Jellyfin puts the
+  name with a resolution in it first. `Show S01E01 - Title - 720p.mkv` becomes the episode and
+  `Show S01E01 - Title.mkv` its alternate version.
+
+Here the copies are paired by the same exact-name rule as films and taken out before Jellyfin
+sees the folder. Jellyfin resolves the originals exactly as it would without the plugin, and each
+copy then joins the episode its original ended up in, as an alternate version. The original
+stays the primary. A copy whose original is missing is left to Jellyfin.
+
+When a scan swaps the primary of an existing episode (the second case), Jellyfin keeps the copy
+as an alternate version of the original. Watch state recorded against the copy stays on the
+copy's own item, so migrate it to the original if viewers have been playing the copies.
 
 ## Which version plays
 

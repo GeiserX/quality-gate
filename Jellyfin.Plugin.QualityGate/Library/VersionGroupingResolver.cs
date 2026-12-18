@@ -9,6 +9,7 @@ using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.QualityGate.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Controller.Resolvers;
@@ -149,7 +150,7 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
         var config = Plugin.Instance?.Configuration;
         if (config is null
             || !config.EnableVersionGrouping
-            || collectionType != CollectionType.movies
+            || collectionType is not (CollectionType.movies or CollectionType.tvshows)
             || parent is null
             || files is null
             || files.Count < 2
@@ -182,6 +183,11 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
         if (candidates.Count < 2)
         {
             return null;
+        }
+
+        if (collectionType == CollectionType.tvshows)
+        {
+            return GroupEpisodes(parent, candidates, leftOver, suffixes, collectionType);
         }
 
         var videoInfos = candidates
@@ -294,6 +300,168 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
         _logger.LogInformation(
             "Version grouping merged {Pairs} encoded copies into {Films} films in {Path}",
             pairs.Count,
+            result.Items.Count,
+            parent.Path);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Groups the episodes of one folder: each copy joins the original whose name it carries, and
+    /// everything else is resolved by Jellyfin exactly as it would be without the plugin.
+    /// </summary>
+    /// <remarks>
+    /// The copies are paired on the raw file names and taken out before Jellyfin sees the folder.
+    /// Left in, Jellyfin would either keep a copy as an episode of its own, when the original's name
+    /// has no number it trusts, or make the copy the primary version, because a name with a
+    /// resolution in it sorts first. A copy whose original does not end up as an episode (an extra,
+    /// say) is handed back to the default resolvers unchanged.
+    /// </remarks>
+    private MultiItemResolverResult? GroupEpisodes(
+        Folder parent,
+        List<FileSystemMetadata> candidates,
+        List<FileSystemMetadata> leftOver,
+        IReadOnlyList<string> suffixes,
+        CollectionType? collectionType)
+    {
+        var pairs = VersionPairing.PairVersions(candidates.Select(c => (string?)c.FullName).ToList(), suffixes);
+        if (pairs.Count == 0)
+        {
+            return null;
+        }
+
+        var originals = new List<FileSystemMetadata>();
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (!pairs.ContainsKey(i))
+            {
+                originals.Add(candidates[i]);
+            }
+        }
+
+        var videoInfos = originals
+            .Select(i => VideoResolver.Resolve(i.FullName, i.IsDirectory, _namingOptions, true, parent.ContainingFolderPath))
+            .Where(f => f is not null)
+            .ToList();
+
+        if (videoInfos.Count == 0 || videoInfos.Any(v => v!.IsStub))
+        {
+            return null;
+        }
+
+        var groups = _videoListResolver.Resolve(videoInfos!, true, true, parent.ContainingFolderPath, collectionType);
+
+        // Which episode each file ended up in, primary or alternate, so a copy can follow its original.
+        var groupOf = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var g = 0; g < groups.Count; g++)
+        {
+            if (groups[g].ExtraType is not null)
+            {
+                continue;
+            }
+
+            foreach (var file in groups[g].Files)
+            {
+                groupOf.TryAdd(file.Path, g);
+            }
+
+            foreach (var version in groups[g].AlternateVersions)
+            {
+                foreach (var file in version.Files)
+                {
+                    groupOf.TryAdd(file.Path, g);
+                }
+            }
+        }
+
+        var copiesOf = new Dictionary<int, List<string>>();
+        var result = new MultiItemResolverResult { ExtraFiles = leftOver };
+        var merged = 0;
+        foreach (var pair in pairs.OrderBy(p => p.Key))
+        {
+            var copy = candidates[pair.Key];
+            if (!groupOf.TryGetValue(candidates[pair.Value].FullName, out var g))
+            {
+                // The original is not an episode, so the copy is not this plugin's to place.
+                result.ExtraFiles.Add(copy);
+                continue;
+            }
+
+            if (!copiesOf.TryGetValue(g, out var list))
+            {
+                list = new List<string>();
+                copiesOf[g] = list;
+            }
+
+            list.Add(copy.FullName);
+            merged++;
+        }
+
+        if (merged == 0)
+        {
+            return null;
+        }
+
+        var isInMixedFolder = groups.Count > 1 || parent.IsTopParent;
+        var covered = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var g = 0; g < groups.Count; g++)
+        {
+            var video = groups[g];
+            if (video.Files.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var file in video.Files)
+            {
+                covered.Add(file.Path);
+            }
+
+            if (video.ExtraType is not null)
+            {
+                var extra = originals.Find(f => string.Equals(f.FullName, video.Files[0].Path, StringComparison.Ordinal));
+                if (extra is not null)
+                {
+                    result.ExtraFiles.Add(extra);
+                }
+
+                continue;
+            }
+
+            var alternates = new List<string>();
+            foreach (var existing in video.AlternateVersions)
+            {
+                Take(existing, alternates, covered);
+            }
+
+            if (copiesOf.TryGetValue(g, out var copies))
+            {
+                alternates.AddRange(copies);
+            }
+
+            var first = video.Files[0];
+            var episode = new Episode
+            {
+                Path = first.Path,
+                IsInMixedFolder = isInMixedFolder,
+                ProductionYear = video.Year,
+                Name = video.Name,
+                AdditionalParts = video.Files.Count > 1
+                    ? video.Files.Skip(1).Select(f => f.Path).ToArray()
+                    : Array.Empty<string>(),
+                LocalAlternateVersions = alternates.ToArray()
+            };
+
+            Set3DFormat(episode, first);
+            result.Items.Add(episode);
+        }
+
+        result.ExtraFiles.AddRange(originals.Where(f => !covered.Contains(f.FullName)));
+
+        _logger.LogInformation(
+            "Version grouping merged {Pairs} encoded copies into {Episodes} episodes in {Path}",
+            merged,
             result.Items.Count,
             parent.Path);
 
