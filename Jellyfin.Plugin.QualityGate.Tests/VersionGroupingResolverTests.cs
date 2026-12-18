@@ -213,6 +213,67 @@ public class VersionGroupingResolverTests : IDisposable
     }
 
     [Fact]
+    public void Season_ACopyOfAnExtraIsHandedBackWithTheExtra()
+    {
+        Enable();
+        var files = Files(
+            "Show S01E01.mkv",
+            "Show S01E01 - 720p.mp4",
+            "Show S01E01-trailer.mkv",
+            "Show S01E01-trailer - 720p.mkv");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = (Video)Assert.Single(result!.Items);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - 720p.mp4") }, episode.LocalAlternateVersions);
+        Assert.Contains(result.ExtraFiles, f => f.Name == "Show S01E01-trailer.mkv");
+        Assert.Contains(result.ExtraFiles, f => f.Name == "Show S01E01-trailer - 720p.mkv");
+    }
+
+    [Fact]
+    public void Season_OnlyCopiesOfExtras_ClaimsNothing()
+    {
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E01-trailer.mkv", "Show S01E01-trailer - 720p.mkv");
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Season_ACopyJoinsTheEpisodeEvenWhenItsOriginalIsAnotherVersion()
+    {
+        // Jellyfin groups the two originals itself; the copy of either one joins that episode.
+        Enable();
+        var files = Files("Show S01E01 2160p.mkv", "Show S01E01 1080p.mkv", "Show S01E01 1080p - 720p.mp4");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = (Video)Assert.Single(result!.Items);
+        Assert.Contains(Path.Combine(_tempDir, "Show S01E01 1080p - 720p.mp4"), episode.LocalAlternateVersions);
+        Assert.DoesNotContain(" - 720p", episode.Path, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Season_DiscImage_HandsTheFolderBack()
+    {
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02.iso");
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Season_ThreeDFormatIsCarriedOntoTheEpisode()
+    {
+        Enable();
+        var files = Files("Show S01E01 3d hsbs.mkv", "Show S01E01 3d hsbs - 720p.mkv");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.Equal(Video3DFormat.HalfSideBySide, ((Video)Assert.Single(result!.Items)).Video3DFormat);
+    }
+
+    [Fact]
     public void Season_NothingToMerge_ClaimsNothing()
     {
         Enable();
