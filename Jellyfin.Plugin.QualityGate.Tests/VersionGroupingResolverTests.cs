@@ -274,6 +274,22 @@ public class VersionGroupingResolverTests : IDisposable
     }
 
     [Fact]
+    public void Season_SidecarsDoNotPairOrBlockAPair()
+    {
+        // "Show S01E01.nfo" must not make the stem ambiguous, and a subtitle is never a version.
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E01.nfo", "Show S01E01 - 720p.mp4", "Show S01E01 - 720p.srt");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = (Video)Assert.Single(result!.Items);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - 720p.mp4") }, episode.LocalAlternateVersions);
+        Assert.Contains(result.ExtraFiles, f => f.Name == "Show S01E01.nfo");
+        Assert.Contains(result.ExtraFiles, f => f.Name == "Show S01E01 - 720p.srt");
+    }
+
+    [Fact]
     public void Season_NothingToMerge_ClaimsNothing()
     {
         Enable();

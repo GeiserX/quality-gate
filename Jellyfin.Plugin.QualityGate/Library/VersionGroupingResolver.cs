@@ -324,6 +324,30 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
         IReadOnlyList<string> suffixes,
         CollectionType? collectionType)
     {
+        // Only videos pair. A sidecar such as "Episode.nfo" would otherwise make the stem
+        // "Episode" ambiguous, and "Episode - 720p.srt" would become a version. Everything that is
+        // not a video goes back to the default resolvers untouched.
+        var videos = new List<FileSystemMetadata>();
+        var videoInfoOf = new Dictionary<FileSystemMetadata, VideoFileInfo>();
+        foreach (var candidate in candidates)
+        {
+            var info = VideoResolver.Resolve(candidate.FullName, candidate.IsDirectory, _namingOptions, true, parent.ContainingFolderPath);
+            if (info is null)
+            {
+                leftOver.Add(candidate);
+                continue;
+            }
+
+            if (info.IsStub)
+            {
+                return null;
+            }
+
+            videos.Add(candidate);
+            videoInfoOf[candidate] = info;
+        }
+
+        candidates = videos;
         var pairs = VersionPairing.PairVersions(candidates.Select(c => (string?)c.FullName).ToList(), suffixes);
         if (pairs.Count == 0)
         {
@@ -339,17 +363,9 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
             }
         }
 
-        var videoInfos = originals
-            .Select(i => VideoResolver.Resolve(i.FullName, i.IsDirectory, _namingOptions, true, parent.ContainingFolderPath))
-            .Where(f => f is not null)
-            .ToList();
+        var videoInfos = originals.Select(o => videoInfoOf[o]).ToList();
 
-        if (videoInfos.Count == 0 || videoInfos.Any(v => v!.IsStub))
-        {
-            return null;
-        }
-
-        var groups = _videoListResolver.Resolve(videoInfos!, true, true, parent.ContainingFolderPath, collectionType);
+        var groups = _videoListResolver.Resolve(videoInfos, true, true, parent.ContainingFolderPath, collectionType);
 
         // Which episode each file ended up in, primary or alternate, so a copy can follow its original.
         var groupOf = new Dictionary<string, int>(StringComparer.Ordinal);
