@@ -47,7 +47,7 @@ nobody. If you are migrating from 3.3.x or earlier, translate your patterns into
 | `DefaultIntroVideoPath` | string | empty | Intro played when a user's policy names none |
 | `ApiKeyPolicyId` | string | empty | Policy applied to API-key and anonymous requests, which carry no user. Empty leaves them uncapped |
 | `EnableVersionGrouping` | bool | `false` | Group an encoded copy with its original. See [one library, two qualities](one-library.md) |
-| `VersionGroupingRoots` | list | empty | Library paths where grouping applies. Empty means every movie library |
+| `VersionGroupingRoots` | list | empty | Library paths where grouping applies. Empty means every movie and TV library |
 | `VersionGroupingSuffixes` | list | empty | Suffixes that mark a file as an encoded copy. Empty means `" - 720p"` |
 
 ### Encode priority

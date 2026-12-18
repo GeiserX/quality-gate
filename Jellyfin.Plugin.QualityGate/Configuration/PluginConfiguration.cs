@@ -63,7 +63,7 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>
     /// Gets or sets the library paths where version grouping applies.
-    /// Empty (the default) means every movie library.
+    /// Empty (the default) means every movie and TV library.
     /// </summary>
     public List<string> VersionGroupingRoots { get; set; } = new();
 

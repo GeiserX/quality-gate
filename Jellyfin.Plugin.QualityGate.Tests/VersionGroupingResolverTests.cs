@@ -9,6 +9,7 @@ using Jellyfin.Plugin.QualityGate.Configuration;
 using Jellyfin.Plugin.QualityGate.Library;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Controller.Resolvers;
@@ -104,10 +105,203 @@ public class VersionGroupingResolverTests : IDisposable
     }
 
     [Fact]
-    public void NonMovieLibrary_ClaimsNothing()
+    public void NeitherMoviesNorShows_ClaimsNothing()
     {
         Enable();
         var files = Files("Alien (1979).mkv", "Alien (1979) - 720p.mkv");
+        Assert.Null(Resolve(files, CollectionType.musicvideos));
+        Assert.Null(Resolve(files, CollectionType.homevideos));
+        Assert.Null(Resolve(files, null));
+    }
+
+    [Fact]
+    public void Episode_WithNoNumberJellyfinTrusts_GetsItsCopyAsAVersion()
+    {
+        // "T7/09 Title.mkv": Jellyfin cannot key this episode, so its copy used to stay an episode
+        // of its own, numbered 720 from the suffix.
+        Enable();
+        var files = Files("09 Envia a Crane.mkv", "09 Envia a Crane - 720p.mp4");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = Assert.IsType<Episode>(Assert.Single(result!.Items));
+        Assert.Equal(Path.Combine(_tempDir, "09 Envia a Crane.mkv"), episode.Path);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "09 Envia a Crane - 720p.mp4") }, episode.LocalAlternateVersions);
+        Assert.Empty(result.ExtraFiles);
+    }
+
+    [Fact]
+    public void Episode_OriginalStaysPrimaryWhenOnlyTheCopyNamesAResolution()
+    {
+        // Jellyfin puts a name with a resolution first, which made the copy the primary version.
+        Enable();
+        var files = Files("Pokemon S19E43 - Title.mkv", "Pokemon S19E43 - Title - 720p.mkv");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = Assert.IsType<Episode>(Assert.Single(result!.Items));
+        Assert.Equal(Path.Combine(_tempDir, "Pokemon S19E43 - Title.mkv"), episode.Path);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Pokemon S19E43 - Title - 720p.mkv") }, episode.LocalAlternateVersions);
+    }
+
+    [Fact]
+    public void Season_EachEpisodeKeepsItsOwnCopy()
+    {
+        Enable();
+        var files = Files(
+            "Show S01E01.mkv",
+            "Show S01E01 - 720p.mp4",
+            "Show S01E02.mkv",
+            "Show S01E02 - 720p.mp4",
+            "Show S01E03.mkv");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        Assert.Equal(3, result!.Items.Count);
+        Assert.All(result.Items, i => Assert.IsType<Episode>(i));
+        Assert.DoesNotContain(result.Items, i => i.Path.Contains(" - 720p", StringComparison.Ordinal));
+        foreach (var n in new[] { "01", "02" })
+        {
+            var episode = (Video)result.Items.Single(i => i.Path.EndsWith("S01E" + n + ".mkv", StringComparison.Ordinal));
+            Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E" + n + " - 720p.mp4") }, episode.LocalAlternateVersions);
+        }
+
+        Assert.Empty(((Video)result.Items.Single(i => i.Path.EndsWith("S01E03.mkv", StringComparison.Ordinal))).LocalAlternateVersions);
+        Assert.True(result.Items.All(i => i.IsInMixedFolder));
+    }
+
+    [Fact]
+    public void Season_ACopyWithoutItsOriginalStaysAnEpisode()
+    {
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02 - 720p.mp4");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        // Until its original arrives, a lone copy is an episode as Jellyfin would make it.
+        Assert.NotNull(result);
+        Assert.Equal(2, result!.Items.Count);
+        var episode = (Video)result.Items.Single(i => i.Path.EndsWith("S01E01.mkv", StringComparison.Ordinal));
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - 720p.mp4") }, episode.LocalAlternateVersions);
+        Assert.Contains(result.Items, i => i.Path == Path.Combine(_tempDir, "Show S01E02 - 720p.mp4"));
+    }
+
+    [Fact]
+    public void Season_EveryFileIsAccountedFor()
+    {
+        Enable();
+        var names = new[] { "Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02.mkv", "Show S01E03 - 720p.mp4", "Show S01E01-sample.mkv" };
+        var files = Files(names);
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var seen = result!.Items.SelectMany(i =>
+                new[] { i.Path }
+                    .Concat(((Video)i).LocalAlternateVersions)
+                    .Concat(((Video)i).AdditionalParts))
+            .Concat(result.ExtraFiles.Select(f => f.FullName))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var name in names.Where(n => !n.Contains("sample", StringComparison.Ordinal)))
+        {
+            Assert.Contains(Path.Combine(_tempDir, name), seen);
+        }
+    }
+
+    [Fact]
+    public void Season_ACopyOfAnExtraIsHandedBackWithTheExtra()
+    {
+        Enable();
+        var files = Files(
+            "Show S01E01.mkv",
+            "Show S01E01 - 720p.mp4",
+            "Show S01E01-trailer.mkv",
+            "Show S01E01-trailer - 720p.mkv");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = (Video)Assert.Single(result!.Items);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - 720p.mp4") }, episode.LocalAlternateVersions);
+        Assert.Contains(result.ExtraFiles, f => f.Name == "Show S01E01-trailer.mkv");
+        Assert.Contains(result.ExtraFiles, f => f.Name == "Show S01E01-trailer - 720p.mkv");
+    }
+
+    [Fact]
+    public void Season_OnlyCopiesOfExtras_ClaimsNothing()
+    {
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E01-trailer.mkv", "Show S01E01-trailer - 720p.mkv");
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Season_ACopyJoinsTheEpisodeEvenWhenItsOriginalIsAnotherVersion()
+    {
+        // Jellyfin groups the two originals itself; the copy of either one joins that episode.
+        Enable();
+        var files = Files("Show S01E01 2160p.mkv", "Show S01E01 1080p.mkv", "Show S01E01 1080p - 720p.mp4");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = (Video)Assert.Single(result!.Items);
+        Assert.Contains(Path.Combine(_tempDir, "Show S01E01 1080p - 720p.mp4"), episode.LocalAlternateVersions);
+        Assert.DoesNotContain(" - 720p", episode.Path, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Season_DiscImage_HandsTheFolderBack()
+    {
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02.iso");
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Season_ThreeDFormatIsCarriedOntoTheEpisode()
+    {
+        Enable();
+        var files = Files("Show S01E01 3d hsbs.mkv", "Show S01E01 3d hsbs - 720p.mkv");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.Equal(Video3DFormat.HalfSideBySide, ((Video)Assert.Single(result!.Items)).Video3DFormat);
+    }
+
+    [Fact]
+    public void Season_SidecarsDoNotPairOrBlockAPair()
+    {
+        // "Show S01E01.nfo" must not make the stem ambiguous, and a subtitle is never a version.
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E01.nfo", "Show S01E01 - 720p.mp4", "Show S01E01 - 720p.srt");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = (Video)Assert.Single(result!.Items);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - 720p.mp4") }, episode.LocalAlternateVersions);
+        Assert.Contains(result.ExtraFiles, f => f.Name == "Show S01E01.nfo");
+        Assert.Contains(result.ExtraFiles, f => f.Name == "Show S01E01 - 720p.srt");
+    }
+
+    [Fact]
+    public void Season_NothingToMerge_ClaimsNothing()
+    {
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E02.mkv");
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Season_OutsideAConfiguredRoot_ClaimsNothing()
+    {
+        Enable("/media/Peliculas");
+        var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4");
         Assert.Null(Resolve(files, CollectionType.tvshows));
     }
 
