@@ -100,9 +100,10 @@ these is true:
 - The library is neither a **movies** library nor a **shows** library with episode grouping on.
 - The folder is not under one of your configured paths.
 - The folder holds fewer than two files.
-- The folder contains a `.iso`, `.img` or `.strm` file. Jellyfin inspects these to set
-  `VideoType` and `IsoType`, so the whole folder is left alone.
-- After ignoring samples, fewer than two candidate files remain.
+- After ignoring samples and leaving `.iso`, `.img`, `.strm` and stub files (`.disc`) to
+  Jellyfin, fewer than two candidate files remain. Jellyfin inspects disc images and stubs to set
+  `VideoType` and `IsoType`, so those individual files are never paired and are handed back as
+  extras while other pairs in the same folder still group.
 - **No actual pair was found.** The names are checked first, before anything is resolved, so a
   folder whose file names cannot pair costs a string comparison and nothing more. Names that
   could pair but turn out not to be two videos (a `- 720p.srt` beside its episode) are resolved
@@ -204,6 +205,12 @@ change.
 In practice this matters if people have been watching the encoded copies as if they were their
 own films. If that is your situation, migrate the play state first, or accept the loss
 deliberately.
+
+The same applies on upgrade when grouping is already switched on and a folder previously held back
+by an `.iso`, `.img`, `.strm` or stub file begins grouping on the first scan after updating:
+migrate play state from any standalone copies in that folder before scanning, or accept the loss.
+Switching grouping back off restores separate catalog entries, but does not guarantee recovery of
+prior watch state.
 
 Try it on a copy or a small test library before a library of thousands. The resolver is
 conservative and declines rather than guessing, but a library scan is a poor place to discover
