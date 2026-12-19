@@ -574,7 +574,7 @@ public class VersionGroupingResolverTests : IDisposable
         var movie = Assert.Single(result!.Items);
         Assert.Equal(Path.Combine(_tempDir, "Alien (1979).mkv"), movie.Path);
         Assert.Equal(new[] { Path.Combine(_tempDir, "Alien (1979) - 720p.mkv") }, ((Video)movie).LocalAlternateVersions);
-        Assert.True(((Movie)movie).IsInMixedFolder);
+        Assert.True(((Video)movie).IsInMixedFolder);
         var extra = Assert.Single(result.ExtraFiles);
         Assert.Equal("Blade Runner (1982).iso", extra.Name);
     }
@@ -598,7 +598,7 @@ public class VersionGroupingResolverTests : IDisposable
         Assert.NotNull(result);
         var movie = Assert.Single(result!.Items);
         Assert.Equal(Path.Combine(_tempDir, "Alien (1979).mkv"), movie.Path);
-        Assert.True(((Movie)movie).IsInMixedFolder);
+        Assert.True(((Video)movie).IsInMixedFolder);
         var extra = Assert.Single(result.ExtraFiles);
         Assert.Equal("Blade Runner (1982).dvd.disc", extra.Name);
     }
