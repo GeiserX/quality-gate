@@ -47,6 +47,58 @@ public static class VersionPairing
     }
 
     /// <summary>
+    /// Tells whether any file's name is another file's name plus a configured suffix.
+    /// </summary>
+    /// <remarks>
+    /// A cheap test on the names alone, run before anything is resolved. It ignores extensions and
+    /// ambiguity, so it can say yes where <see cref="PairVersions"/> pairs nothing, but never no
+    /// where a pair exists. A folder it says no to can be handed straight back to Jellyfin.
+    /// </remarks>
+    /// <param name="paths">Paths or file names in one folder.</param>
+    /// <param name="suffixes">Suffixes that mark an encoded copy.</param>
+    /// <returns><c>true</c> when at least one name could pair.</returns>
+    public static bool HasCandidatePair(IReadOnlyList<string?>? paths, IReadOnlyList<string>? suffixes)
+    {
+        if (paths is null || paths.Count < 2 || suffixes is null || suffixes.Count == 0)
+        {
+            return false;
+        }
+
+        var stems = new HashSet<string>(StringComparer.Ordinal);
+        var bases = new List<string>();
+        for (var i = 0; i < paths.Count; i++)
+        {
+            var path = paths[i];
+            if (string.IsNullOrEmpty(path))
+            {
+                continue;
+            }
+
+            var stem = Path.GetFileNameWithoutExtension(path);
+            if (!string.IsNullOrEmpty(stem))
+            {
+                stems.Add(stem);
+            }
+
+            var baseStem = GetBaseStem(path, suffixes);
+            if (baseStem is not null)
+            {
+                bases.Add(baseStem);
+            }
+        }
+
+        for (var i = 0; i < bases.Count; i++)
+        {
+            if (stems.Contains(bases[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Maps each encoded copy to the index of the original it belongs to.
     /// </summary>
     /// <remarks>

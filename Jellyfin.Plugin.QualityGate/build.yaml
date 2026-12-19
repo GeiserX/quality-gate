@@ -1,6 +1,6 @@
 name: "QualityGate"
 guid: "9cab70ca-0af3-4d3a-adab-6a0df2496a33"
-version: "3.10.0.0"
+version: "3.10.1.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 owner: "GeiserX"
@@ -11,6 +11,17 @@ imageUrl: "https://raw.githubusercontent.com/GeiserX/quality-gate/main/docs/imag
 artifacts:
   - Jellyfin.Plugin.QualityGate.dll
 changelog: |
+  ## v3.10.1.0
+  - BEHAVIOUR CHANGE, back to 3.9: shows libraries are grouped only when the new "Also group
+    episode copies in shows libraries" setting (`EnableTvVersionGrouping`) is on. It is off by
+    default, so a setup saved before 3.10 keeps grouping movie libraries alone. To keep episode
+    grouping from 3.10.0.0, tick it. Library paths still limit where it applies
+  - A pair whose original or copy is one part of a stack (`Episode - part1.mkv`) is no longer
+    merged. Per-part copies cannot be one version, and 3.10.0.0 made each copy part an alternate
+    of its own. Those files are left to Jellyfin; other pairs in the folder still group. The same
+    holds in movie libraries
+  - A folder whose file names cannot form a pair is no longer resolved twice during a scan. The
+    plugin now checks the names first and resolves nothing unless the names could pair
   ## v3.10.0.0
   - Version grouping now covers shows libraries too. A copy such as `09 Title - 720p.mp4` joins
     the episode `09 Title.mkv` as an alternate version, also where Jellyfin cannot parse an
@@ -19,7 +30,7 @@ changelog: |
   - The original stays the primary version of its episode. Jellyfin made the copy the primary
     when only the copy's name carried a resolution
   - BEHAVIOUR CHANGE: with grouping on and no library paths listed, shows libraries are now
-    grouped as well as movie libraries. List your movie paths to keep shows as they were
+    grouped as well as movie libraries. Reverted in 3.10.1.0, which puts shows behind their own setting
   ## v3.9.2.0
   - Stop refusing subtitles and trickplay playlists of over-cap items: subtitle stream routes,
     HLS subtitle playlists (`subtitles.m3u8`), and trickplay tile playlists (`tiles.m3u8`) under

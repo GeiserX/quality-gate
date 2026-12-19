@@ -64,6 +64,12 @@ public class VersionGroupingResolverTests : IDisposable
         _plugin.Configuration.VersionGroupingRoots = roots.ToList();
     }
 
+    private void EnableShows(params string[] roots)
+    {
+        Enable(roots);
+        _plugin.Configuration.EnableTvVersionGrouping = true;
+    }
+
     /// <summary>Creates real files, because the resolver is asked about a real directory listing.</summary>
     private List<FileSystemMetadata> Files(params string[] names)
     {
@@ -119,7 +125,7 @@ public class VersionGroupingResolverTests : IDisposable
     {
         // "T7/09 Title.mkv": Jellyfin cannot key this episode, so its copy used to stay an episode
         // of its own, numbered 720 from the suffix.
-        Enable();
+        EnableShows();
         var files = Files("09 Envia a Crane.mkv", "09 Envia a Crane - 720p.mp4");
 
         var result = Resolve(files, CollectionType.tvshows);
@@ -135,7 +141,7 @@ public class VersionGroupingResolverTests : IDisposable
     public void Episode_OriginalStaysPrimaryWhenOnlyTheCopyNamesAResolution()
     {
         // Jellyfin puts a name with a resolution first, which made the copy the primary version.
-        Enable();
+        EnableShows();
         var files = Files("Pokemon S19E43 - Title.mkv", "Pokemon S19E43 - Title - 720p.mkv");
 
         var result = Resolve(files, CollectionType.tvshows);
@@ -149,7 +155,7 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_EachEpisodeKeepsItsOwnCopy()
     {
-        Enable();
+        EnableShows();
         var files = Files(
             "Show S01E01.mkv",
             "Show S01E01 - 720p.mp4",
@@ -176,7 +182,7 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_ACopyWithoutItsOriginalStaysAnEpisode()
     {
-        Enable();
+        EnableShows();
         var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02 - 720p.mp4");
 
         var result = Resolve(files, CollectionType.tvshows);
@@ -192,7 +198,7 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_EveryFileIsAccountedFor()
     {
-        Enable();
+        EnableShows();
         var names = new[] { "Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02.mkv", "Show S01E03 - 720p.mp4", "Show S01E01-sample.mkv" };
         var files = Files(names);
 
@@ -215,7 +221,7 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_ACopyOfAnExtraIsHandedBackWithTheExtra()
     {
-        Enable();
+        EnableShows();
         var files = Files(
             "Show S01E01.mkv",
             "Show S01E01 - 720p.mp4",
@@ -234,7 +240,7 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_OnlyCopiesOfExtras_ClaimsNothing()
     {
-        Enable();
+        EnableShows();
         var files = Files("Show S01E01.mkv", "Show S01E01-trailer.mkv", "Show S01E01-trailer - 720p.mkv");
         Assert.Null(Resolve(files, CollectionType.tvshows));
     }
@@ -243,7 +249,7 @@ public class VersionGroupingResolverTests : IDisposable
     public void Season_ACopyJoinsTheEpisodeEvenWhenItsOriginalIsAnotherVersion()
     {
         // Jellyfin groups the two originals itself; the copy of either one joins that episode.
-        Enable();
+        EnableShows();
         var files = Files("Show S01E01 2160p.mkv", "Show S01E01 1080p.mkv", "Show S01E01 1080p - 720p.mp4");
 
         var result = Resolve(files, CollectionType.tvshows);
@@ -257,7 +263,7 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_DiscImage_HandsTheFolderBack()
     {
-        Enable();
+        EnableShows();
         var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02.iso");
         Assert.Null(Resolve(files, CollectionType.tvshows));
     }
@@ -265,7 +271,7 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_ThreeDFormatIsCarriedOntoTheEpisode()
     {
-        Enable();
+        EnableShows();
         var files = Files("Show S01E01 3d hsbs.mkv", "Show S01E01 3d hsbs - 720p.mkv");
 
         var result = Resolve(files, CollectionType.tvshows);
@@ -277,7 +283,7 @@ public class VersionGroupingResolverTests : IDisposable
     public void Season_SidecarsDoNotPairOrBlockAPair()
     {
         // "Show S01E01.nfo" must not make the stem ambiguous, and a subtitle is never a version.
-        Enable();
+        EnableShows();
         var files = Files("Show S01E01.mkv", "Show S01E01.nfo", "Show S01E01 - 720p.mp4", "Show S01E01 - 720p.srt");
 
         var result = Resolve(files, CollectionType.tvshows);
@@ -292,7 +298,7 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_NothingToMerge_ClaimsNothing()
     {
-        Enable();
+        EnableShows();
         var files = Files("Show S01E01.mkv", "Show S01E02.mkv");
         Assert.Null(Resolve(files, CollectionType.tvshows));
     }
@@ -300,9 +306,217 @@ public class VersionGroupingResolverTests : IDisposable
     [Fact]
     public void Season_OutsideAConfiguredRoot_ClaimsNothing()
     {
-        Enable("/media/Peliculas");
+        EnableShows("/media/Peliculas");
         var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4");
         Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Shows_NotOptedIn_ClaimsNothing()
+    {
+        // A configuration saved before shows were covered: grouping on, no roots. It must keep
+        // grouping movie libraries alone after an upgrade.
+        Enable();
+        var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4");
+
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+        Assert.NotNull(Resolve(files, CollectionType.movies));
+    }
+
+    [Fact]
+    public void Shows_OptedInUnderAConfiguredRoot_Groups()
+    {
+        EnableShows(_tempDir);
+        var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4");
+
+        var episode = (Video)Assert.Single(Resolve(files, CollectionType.tvshows)!.Items);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - 720p.mp4") }, episode.LocalAlternateVersions);
+    }
+
+    [Fact]
+    public void Shows_OptInAloneDoesNothingWithGroupingOff()
+    {
+        EnableShows();
+        _plugin.Configuration.EnableVersionGrouping = false;
+        var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4");
+
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Season_StackedOriginalWithPerPartCopies_IsLeftToJellyfin()
+    {
+        // Jellyfin keeps a stacked alternate through its first part and finds the rest by the
+        // stack naming rule, which these copy names do not match. Two copy paths would become two
+        // half alternates of one episode, so the folder is not claimed.
+        EnableShows();
+        var files = Files(
+            "Show S01E01 - part1.mkv",
+            "Show S01E01 - part2.mkv",
+            "Show S01E01 - part1 - 720p.mkv",
+            "Show S01E01 - part2 - 720p.mkv");
+
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Season_StackedOriginalWithOneCopy_IsLeftToJellyfin()
+    {
+        // A copy of one part only would make a version that stops halfway.
+        EnableShows();
+        var files = Files("Show S01E01 - part1.mkv", "Show S01E01 - part2.mkv", "Show S01E01 - part1 - 720p.mkv");
+
+        Assert.Null(Resolve(files, CollectionType.tvshows));
+    }
+
+    [Fact]
+    public void Season_AStackedEpisodeDoesNotStopItsNeighboursGrouping()
+    {
+        EnableShows();
+        var names = new[]
+        {
+            "Show S01E01 - part1.mkv",
+            "Show S01E01 - part2.mkv",
+            "Show S01E01 - part1 - 720p.mkv",
+            "Show S01E01 - part2 - 720p.mkv",
+            "Show S01E02.mkv",
+            "Show S01E02 - 720p.mkv",
+        };
+        var files = Files(names);
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var neighbour = (Video)result!.Items.Single(i => i.Path == Path.Combine(_tempDir, "Show S01E02.mkv"));
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E02 - 720p.mkv") }, neighbour.LocalAlternateVersions);
+
+        // The plugin adds nothing to the stacked episode: whatever it carries is Jellyfin's own
+        // grouping of those four files. Jellyfin 12 lists each copy part as an alternate there
+        // itself; that is upstream behaviour, and the plugin neither adds to it nor changes it.
+        var stacked = (Video)result.Items.Single(i => i.Path == Path.Combine(_tempDir, "Show S01E01 - part1.mkv"));
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - part2.mkv") }, stacked.AdditionalParts);
+        var jellyfin = JellyfinGroups(names.Take(4), CollectionType.tvshows)
+            .Single(g => g.Files[0].Path == stacked.Path);
+        Assert.Equal(jellyfin.AlternateVersions.Select(v => v.Files[0].Path), stacked.LocalAlternateVersions);
+
+        // And no file is lost.
+        var seen = result.Items.SelectMany(i =>
+                new[] { i.Path }
+                    .Concat(((Video)i).LocalAlternateVersions)
+                    .Concat(((Video)i).AdditionalParts))
+            .Concat(result.ExtraFiles.Select(f => f.FullName))
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            Assert.Contains(Path.Combine(_tempDir, name), seen);
+        }
+    }
+
+    [Fact]
+    public void Season_NoPairByName_ClaimsNothingWithoutResolving()
+    {
+        // With no video extensions known, resolving any file throws, and the throw is logged as a
+        // failure. A folder with no pair by name must decline before resolving anything.
+        EnableShows();
+        var logger = new RecordingLogger();
+        var broken = new NamingOptions { VideoFileExtensions = null! };
+        var resolver = new VersionGroupingResolver(broken, new VideoListResolver(broken), logger);
+
+        var none = Files("Show S01E01.mkv", "Show S01E02.mkv", "Show S01E03.mkv");
+        Assert.Null(resolver.ResolveMultiple(Parent(), none, CollectionType.tvshows, Mock.Of<IDirectoryService>()));
+        Assert.Equal(0, logger.Errors);
+
+        // Positive control: a folder that does hold a pair resolves, and so reaches the throw.
+        var paired = Files("Show S01E04.mkv", "Show S01E04 - 720p.mkv");
+        Assert.Null(resolver.ResolveMultiple(Parent(), paired, CollectionType.tvshows, Mock.Of<IDirectoryService>()));
+        Assert.Equal(1, logger.Errors);
+    }
+
+    [Fact]
+    public void Movies_NoPairByName_ClaimsNothingWithoutResolving()
+    {
+        Enable();
+        var logger = new RecordingLogger();
+        var broken = new NamingOptions { VideoFileExtensions = null! };
+        var resolver = new VersionGroupingResolver(broken, new VideoListResolver(broken), logger);
+
+        var none = Files("Alien (1979).mkv", "Aliens (1986).mkv");
+        Assert.Null(resolver.ResolveMultiple(Parent(), none, CollectionType.movies, Mock.Of<IDirectoryService>()));
+        Assert.Equal(0, logger.Errors);
+
+        var paired = Files("Heat (1995).mkv", "Heat (1995) - 720p.mkv");
+        Assert.Null(resolver.ResolveMultiple(Parent(), paired, CollectionType.movies, Mock.Of<IDirectoryService>()));
+        Assert.Equal(1, logger.Errors);
+    }
+
+    [Fact]
+    public void Movies_StackedFilmWithPerPartCopies_IsNotMergedButOthersAre()
+    {
+        Enable();
+        var files = Files(
+            "Film (2000) - part1.mkv",
+            "Film (2000) - part2.mkv",
+            "Film (2000) - part1 - 720p.mkv",
+            "Film (2000) - part2 - 720p.mkv",
+            "Other (2001).mkv",
+            "Other (2001) - 720p.mkv");
+
+        var result = Resolve(files);
+
+        Assert.NotNull(result);
+        var other = (Video)result!.Items.Single(i => i.Path == Path.Combine(_tempDir, "Other (2001).mkv"));
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Other (2001) - 720p.mkv") }, other.LocalAlternateVersions);
+        var film = (Video)result.Items.Single(i => i.Path == Path.Combine(_tempDir, "Film (2000) - part1.mkv"));
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Film (2000) - part2.mkv") }, film.AdditionalParts);
+        Assert.Empty(film.LocalAlternateVersions);
+        Assert.Contains(result.Items, i => i.Path == Path.Combine(_tempDir, "Film (2000) - part1 - 720p.mkv"));
+        Assert.Contains(result.Items, i => i.Path == Path.Combine(_tempDir, "Film (2000) - part2 - 720p.mkv"));
+    }
+
+    [Fact]
+    public void Movies_StackedFilmWithPerPartCopiesAlone_ClaimsNothing()
+    {
+        Enable();
+        var files = Files(
+            "Film (2000) - part1.mkv",
+            "Film (2000) - part2.mkv",
+            "Film (2000) - part1 - 720p.mkv",
+            "Film (2000) - part2 - 720p.mkv");
+
+        Assert.Null(Resolve(files));
+    }
+
+    private List<VideoInfo> JellyfinGroups(IEnumerable<string> names, CollectionType type)
+    {
+        var options = new NamingOptions();
+        var infos = names
+            .Select(n => VideoResolver.Resolve(Path.Combine(_tempDir, n), false, options, true, _tempDir))
+            .OfType<VideoFileInfo>()
+            .ToList();
+        return new VideoListResolver(options).Resolve(infos, true, true, _tempDir, type).ToList();
+    }
+
+    private sealed class RecordingLogger : Microsoft.Extensions.Logging.ILogger<VersionGroupingResolver>
+    {
+        public int Errors { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == Microsoft.Extensions.Logging.LogLevel.Error)
+            {
+                Errors++;
+            }
+        }
     }
 
     [Fact]

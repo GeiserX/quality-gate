@@ -93,6 +93,31 @@ public sealed class PluginConfigurationXmlTests : IDisposable
     // XmlSerializer adds loaded items to a list its initialiser already filled, so a list that
     // starts with the default gains another copy of it on every save and restart.
     [Fact]
+    public void ConfigFromBeforeShowsGrouping_LoadsWithShowsOff()
+    {
+        // A config with grouping on and no roots, saved before shows were covered.
+        _store.WriteXml(ReleaseXml(string.Empty));
+
+        var config = _store.Load();
+
+        Assert.True(config.EnableVersionGrouping);
+        Assert.Empty(config.VersionGroupingRoots);
+        Assert.False(config.EnableTvVersionGrouping);
+    }
+
+    [Fact]
+    public void ShowsGrouping_SurvivesRepeatedRestarts()
+    {
+        var config = new PluginConfiguration { EnableVersionGrouping = true, EnableTvVersionGrouping = true };
+        for (var i = 0; i < 3; i++)
+        {
+            config = _store.SaveAndReload(config);
+        }
+
+        Assert.True(config.EnableTvVersionGrouping);
+    }
+
+    [Fact]
     public void GroupingSuffixes_DoNotGrowAcrossRestarts()
     {
         var config = new PluginConfiguration { VersionGroupingSuffixes = new List<string> { " - 720p" } };

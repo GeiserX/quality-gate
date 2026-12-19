@@ -100,7 +100,7 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
 
     private static bool IsUnderConfiguredRoot(string? path, IReadOnlyList<string>? roots)
     {
-        // No configured root means every movie library, which is what a global toggle should do.
+        // No configured root means every library of an enabled kind, which is what a global toggle should do.
         if (roots is null || roots.Count == 0)
         {
             return true;
@@ -150,7 +150,7 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
         var config = Plugin.Instance?.Configuration;
         if (config is null
             || !config.EnableVersionGrouping
-            || collectionType is not (CollectionType.movies or CollectionType.tvshows)
+            || !IsEnabledFor(collectionType, config)
             || parent is null
             || files is null
             || files.Count < 2
@@ -180,7 +180,10 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
             }
         }
 
-        if (candidates.Count < 2)
+        // Most folders hold no copy at all. Settle that on the names before resolving anything,
+        // so such a folder is not resolved here and then again by Jellyfin.
+        if (candidates.Count < 2
+            || !VersionPairing.HasCandidatePair(candidates.Select(c => (string?)c.FullName).ToList(), suffixes))
         {
             return null;
         }
@@ -207,7 +210,7 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
             .Select(g => g.ExtraType is null && g.Files.Count > 0 ? g.Files[0].Path : null)
             .ToList();
 
-        var pairs = VersionPairing.PairVersions(groupPaths, suffixes);
+        var pairs = WithoutStacks(VersionPairing.PairVersions(groupPaths, suffixes), groupPaths, candidates, parent.Path);
         if (pairs.Count == 0)
         {
             // Nothing to merge here, so claim nothing and let Jellyfin resolve the folder as usual.
@@ -348,7 +351,8 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
         }
 
         candidates = videos;
-        var pairs = VersionPairing.PairVersions(candidates.Select(c => (string?)c.FullName).ToList(), suffixes);
+        var paths = candidates.Select(c => (string?)c.FullName).ToList();
+        var pairs = WithoutStacks(VersionPairing.PairVersions(paths, suffixes), paths, candidates, parent.Path);
         if (pairs.Count == 0)
         {
             return null;
@@ -482,6 +486,71 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
             parent.Path);
 
         return result;
+    }
+
+    /// <summary>
+    /// Tells whether grouping is switched on for this kind of library.
+    /// </summary>
+    /// <remarks>
+    /// Shows libraries need their own switch. Grouping covered movie libraries alone up to
+    /// 3.9, so a configuration saved then must not start grouping episodes after an upgrade.
+    /// </remarks>
+    private static bool IsEnabledFor(CollectionType? collectionType, PluginConfiguration config)
+        => collectionType switch
+        {
+            CollectionType.movies => true,
+            CollectionType.tvshows => config.EnableTvVersionGrouping,
+            _ => false
+        };
+
+    /// <summary>
+    /// Drops every pair whose original or copy is one part of a stack, such as
+    /// <c>Episode - part1.mkv</c>, so Jellyfin resolves those files as it would without the plugin.
+    /// </summary>
+    /// <remarks>
+    /// A stacked version can only be an alternate through its first part: Jellyfin creates one
+    /// alternate item per path in <c>LocalAlternateVersions</c> and finds the other parts again
+    /// from the stack naming rule. That rule wants the part number at the end of the name, so the
+    /// copies <c>Episode - part1 - 720p.mkv</c> and <c>Episode - part2 - 720p.mkv</c> never form a
+    /// stack. Listing both would make two half alternates of one episode, and listing one would
+    /// leave the other part out. There is no correct way to merge them, so they are not merged.
+    /// </remarks>
+    private Dictionary<int, int> WithoutStacks(
+        IReadOnlyDictionary<int, int> pairs,
+        IReadOnlyList<string?> paths,
+        IEnumerable<FileSystemMetadata> files,
+        string? folder)
+    {
+        var kept = new Dictionary<int, int>();
+        if (pairs.Count == 0)
+        {
+            return kept;
+        }
+
+        var stacked = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var stack in StackResolver.Resolve(files, _namingOptions))
+        {
+            foreach (var file in stack.Files)
+            {
+                stacked.Add(file);
+            }
+        }
+
+        foreach (var pair in pairs)
+        {
+            if (stacked.Contains(paths[pair.Key] ?? string.Empty) || stacked.Contains(paths[pair.Value] ?? string.Empty))
+            {
+                _logger.LogInformation(
+                    "Version grouping left {Copy} to Jellyfin in {Path}: the original or the copy is part of a stack",
+                    paths[pair.Key],
+                    folder);
+                continue;
+            }
+
+            kept[pair.Key] = pair.Value;
+        }
+
+        return kept;
     }
 
     /// <summary>
