@@ -20,8 +20,8 @@ changelog: |
     merged. Per-part copies cannot be one version, and 3.10.0.0 made each copy part an alternate
     of its own. Those files are left to Jellyfin; other pairs in the folder still group. The same
     holds in movie libraries
-  - A folder with no copy in it is no longer resolved twice during a scan. The plugin now checks
-    the names first and resolves nothing unless a pair is possible
+  - A folder whose file names cannot form a pair is no longer resolved twice during a scan. The
+    plugin now checks the names first and resolves nothing unless the names could pair
   ## v3.10.0.0
   - Version grouping now covers shows libraries too. A copy such as `09 Title - 720p.mp4` joins
     the episode `09 Title.mkv` as an alternate version, also where Jellyfin cannot parse an

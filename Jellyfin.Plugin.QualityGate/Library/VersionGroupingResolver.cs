@@ -527,7 +527,7 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
             return kept;
         }
 
-        var stacked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var stacked = new HashSet<string>(StringComparer.Ordinal);
         foreach (var stack in StackResolver.Resolve(files, _namingOptions))
         {
             foreach (var file in stack.Files)
