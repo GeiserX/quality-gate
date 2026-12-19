@@ -261,11 +261,19 @@ public class VersionGroupingResolverTests : IDisposable
     }
 
     [Fact]
-    public void Season_DiscImage_HandsTheFolderBack()
+    public void Season_DiscImage_IsLeftToJellyfinWithoutBlockingOtherPairs()
     {
         EnableShows();
         var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02.iso");
-        Assert.Null(Resolve(files, CollectionType.tvshows));
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = (Video)Assert.Single(result!.Items);
+        Assert.Equal(Path.Combine(_tempDir, "Show S01E01.mkv"), episode.Path);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - 720p.mp4") }, episode.LocalAlternateVersions);
+        var extra = Assert.Single(result.ExtraFiles);
+        Assert.Equal("Show S01E02.iso", extra.Name);
     }
 
     [Fact]
@@ -553,12 +561,46 @@ public class VersionGroupingResolverTests : IDisposable
     }
 
     [Fact]
-    public void DiscImage_HandsTheFolderBack()
+    public void DiscImage_IsLeftToJellyfinWithoutBlockingOtherPairs()
     {
-        // VideoType and IsoType need the file inspected, which is the server's job.
+        // VideoType and IsoType need the file inspected, so only the .iso goes to ExtraFiles;
+        // sibling pairs in the same flat folder still group.
         Enable();
         var files = Files("Alien (1979).mkv", "Alien (1979) - 720p.mkv", "Blade Runner (1982).iso");
+
+        var result = Resolve(files);
+
+        Assert.NotNull(result);
+        var movie = Assert.Single(result!.Items);
+        Assert.Equal(Path.Combine(_tempDir, "Alien (1979).mkv"), movie.Path);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Alien (1979) - 720p.mkv") }, ((Video)movie).LocalAlternateVersions);
+        Assert.True(((Movie)movie).IsInMixedFolder);
+        var extra = Assert.Single(result.ExtraFiles);
+        Assert.Equal("Blade Runner (1982).iso", extra.Name);
+    }
+
+    [Fact]
+    public void DiscImage_AloneWithCopy_ClaimsNothing()
+    {
+        Enable();
+        var files = Files("Alien (1979).iso", "Alien (1979) - 720p.mkv");
         Assert.Null(Resolve(files));
+    }
+
+    [Fact]
+    public void StubFile_IsLeftToJellyfinOnceWithoutBlockingOtherPairs()
+    {
+        Enable();
+        var files = Files("Alien (1979).mkv", "Alien (1979) - 720p.mkv", "Blade Runner (1982).dvd.disc");
+
+        var result = Resolve(files);
+
+        Assert.NotNull(result);
+        var movie = Assert.Single(result!.Items);
+        Assert.Equal(Path.Combine(_tempDir, "Alien (1979).mkv"), movie.Path);
+        Assert.True(((Movie)movie).IsInMixedFolder);
+        var extra = Assert.Single(result.ExtraFiles);
+        Assert.Equal("Blade Runner (1982).dvd.disc", extra.Name);
     }
 
     [Fact]
