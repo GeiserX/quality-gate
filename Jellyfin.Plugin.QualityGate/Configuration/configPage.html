@@ -709,6 +709,14 @@
                             Changing this changes how a library resolves. Run a library scan afterwards,
                             and expect the copies to disappear from the film list as they join their originals.
                         </div>
+                        <label class="checkboxContainer">
+                            <input is="emby-checkbox" type="checkbox" id="enableTvVersionGrouping" />
+                            <span>Also group episode copies in shows libraries</span>
+                        </label>
+                        <div class="fieldDescription" style="margin-bottom:1.5em;">
+                            Off by default. When on, a copy such as "09 Title - 720p.mp4" joins the episode
+                            "09 Title.mkv" in the same folder. Library paths below still limit where this applies.
+                        </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="versionGroupingSuffixes">
                                 Copy name suffixes
@@ -729,7 +737,8 @@
                             <textarea id="versionGroupingRoots" class="emby-input" rows="2"
                                       placeholder="/media/Movies"></textarea>
                             <div class="fieldDescription">
-                                One per line. Leave empty to apply to every movie and TV library.
+                                One per line. Leave empty to apply to every movie library, and to every
+                                shows library when episode grouping is on.
                             </div>
                         </div>
                     </div>

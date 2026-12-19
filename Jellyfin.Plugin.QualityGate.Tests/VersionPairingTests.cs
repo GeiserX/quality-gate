@@ -200,4 +200,31 @@ public class VersionPairingTests
 
         Assert.Equal(2, VersionPairing.PairVersions(paths, suffixes).Count);
     }
+
+    [Fact]
+    public void HasCandidatePair_FindsAPairByName()
+    {
+        Assert.True(VersionPairing.HasCandidatePair(new List<string?> { "/m/A.mkv", "/m/A - 720p.mp4" }, Suffixes));
+    }
+
+    [Fact]
+    public void HasCandidatePair_NoCopy_IsFalse()
+    {
+        Assert.False(VersionPairing.HasCandidatePair(new List<string?> { "/m/A.mkv", "/m/B.mkv", null }, Suffixes));
+    }
+
+    [Fact]
+    public void HasCandidatePair_CopyWithoutItsOriginal_IsFalse()
+    {
+        Assert.False(VersionPairing.HasCandidatePair(new List<string?> { "/m/A.mkv", "/m/B - 720p.mkv" }, Suffixes));
+    }
+
+    [Fact]
+    public void HasCandidatePair_IsTrueWherePairVersionsFindsAPairDespiteASidecar()
+    {
+        // A sidecar makes the stem ambiguous by name, so the cheap check must still say yes and
+        // leave the decision to the pairing over videos alone.
+        var paths = new List<string?> { "/m/A.mkv", "/m/A.nfo", "/m/A - 720p.mp4" };
+        Assert.True(VersionPairing.HasCandidatePair(paths, Suffixes));
+    }
 }

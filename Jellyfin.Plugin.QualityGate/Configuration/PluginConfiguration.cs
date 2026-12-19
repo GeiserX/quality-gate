@@ -62,8 +62,16 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool EnableVersionGrouping { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether version grouping also applies to shows libraries.
+    /// Off by default, so a configuration saved before shows were covered keeps grouping movie
+    /// libraries alone. Has no effect unless <see cref="EnableVersionGrouping"/> is on.
+    /// </summary>
+    public bool EnableTvVersionGrouping { get; set; }
+
+    /// <summary>
     /// Gets or sets the library paths where version grouping applies.
-    /// Empty (the default) means every movie and TV library.
+    /// Empty (the default) means every movie library, and every shows library when
+    /// <see cref="EnableTvVersionGrouping"/> is on.
     /// </summary>
     public List<string> VersionGroupingRoots { get; set; } = new();
 

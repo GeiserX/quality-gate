@@ -508,6 +508,7 @@ function renderAll(view) {
     renderUserAccess(view);
     view.querySelector('#defaultIntroPath').value = config.DefaultIntroVideoPath || '';
     view.querySelector('#enableVersionGrouping').checked = Boolean(config.EnableVersionGrouping);
+    view.querySelector('#enableTvVersionGrouping').checked = Boolean(config.EnableTvVersionGrouping);
     view.querySelector('#versionGroupingSuffixes').value = (config.VersionGroupingSuffixes || []).join('\n');
     view.querySelector('#versionGroupingRoots').value = (config.VersionGroupingRoots || []).join('\n');
     renderEncodePriority(view);
@@ -955,6 +956,7 @@ function collectFromDOM(view) {
     config.ApiKeyPolicyId = view.querySelector('#apiKeyPolicySelect').value;
     config.DefaultIntroVideoPath = view.querySelector('#defaultIntroPath').value.trim();
     config.EnableVersionGrouping = view.querySelector('#enableVersionGrouping').checked;
+    config.EnableTvVersionGrouping = view.querySelector('#enableTvVersionGrouping').checked;
     config.VersionGroupingSuffixes = splitLines(view.querySelector('#versionGroupingSuffixes').value);
     config.VersionGroupingRoots = splitLines(view.querySelector('#versionGroupingRoots').value);
     collectEncodePriority(view);
@@ -1138,6 +1140,7 @@ function loadConfig(view) {
         config.DefaultIntroVideoPath = config.DefaultIntroVideoPath || '';
         config.ApiKeyPolicyId = config.ApiKeyPolicyId || '';
         config.EnableVersionGrouping = config.EnableVersionGrouping || false;
+        config.EnableTvVersionGrouping = config.EnableTvVersionGrouping || false;
         config.VersionGroupingRoots = config.VersionGroupingRoots || [];
         // Empty means the default, which the textarea shows as its placeholder. Filling it in
         // here would write the default back into the saved list on the next save.

@@ -39,11 +39,14 @@ time, which is what this resolver does. It runs on every scan, so it persists.
 
 In **Dashboard, Plugins, QualityGate**, under **Version Grouping**:
 
-1. Tick **Enable version grouping**.
-2. Optionally list **library paths**, one per line. Leave empty to apply to every movie and TV library.
-3. Set the **suffixes** that mark an encoded copy, one per line. Leave the box empty to use the
+1. Tick **Group an encoded copy with its original**.
+2. For shows libraries as well, tick **Also group episode copies in shows libraries**. It is off
+   by default, so grouping covers movie libraries alone until you tick it.
+3. Optionally list **library paths**, one per line. Leave empty to apply to every movie library,
+   and to every shows library when episode grouping is on.
+4. Set the **suffixes** that mark an encoded copy, one per line. Leave the box empty to use the
    default, ` - 720p`, including the leading space and hyphen.
-4. Save, then run a library scan.
+5. Save, then run a library scan.
 
 It is off by default because it changes how a library resolves, which should be a deliberate
 choice rather than something that happens on upgrade.
@@ -94,15 +97,23 @@ It hands the folder straight back to Jellyfin's normal resolvers, changing nothi
 these is true:
 
 - Version grouping is switched off.
-- The library is neither a **movies** nor a **shows** library.
+- The library is neither a **movies** library nor a **shows** library with episode grouping on.
 - The folder is not under one of your configured paths.
 - The folder holds fewer than two files.
 - The folder contains a `.iso`, `.img` or `.strm` file. Jellyfin inspects these to set
   `VideoType` and `IsoType`, so the whole folder is left alone.
 - After ignoring samples, fewer than two candidate files remain.
-- **No actual pair was found.**
+- **No actual pair was found.** The names are checked first, before anything is resolved, so a
+  folder with no copy in it costs a string comparison and nothing more.
 
-That last one matters most. The resolver claims a folder only when there is a real pair to
+A pair whose original or copy is one part of a stack, such as `Film - part1.mkv`, is never
+merged. Jellyfin keeps a stacked version as an alternate through its first part, then finds the
+other parts again by its stack naming rule. That rule wants the part number at the end of the
+name, so the copies `Film - part1 - 720p.mkv` and `Film - part2 - 720p.mkv` never form a stack,
+and there is no correct way to list them as one version. Those files are left to Jellyfin. The
+other pairs in the same folder still group.
+
+The no-pair rule matters most. The resolver claims a folder only when there is a real pair to
 merge. A folder of unrelated films is untouched, and everything Jellyfin normally does with it,
 naming, stacking, extras detection, still happens.
 
@@ -139,6 +150,27 @@ Here the copies are paired by the same exact-name rule as films and taken out be
 sees the folder. Jellyfin resolves the originals exactly as it would without the plugin, and each
 copy then joins the episode its original ended up in, as an alternate version. The original
 stays the primary. A copy whose original is missing is left to Jellyfin.
+
+Episode grouping has its own switch, **Also group episode copies in shows libraries**
+(`EnableTvVersionGrouping`), off by default. Up to 3.9, grouping covered movie libraries alone,
+and 3.10.0.0 extended an existing setup to shows libraries without asking. From 3.10.1.0 a shows
+library is grouped only when that switch is on, and only under the listed library paths if there
+are any.
+
+Some limits:
+
+- **The copy must sit beside its original.** A copy in another folder, or in a separate output
+  directory, is not in the same listing, so it is not grouped. Jellyfin resolves it as usual.
+- **Stacked episodes are left to Jellyfin.** See [when the resolver declines](#when-the-resolver-declines).
+  For `Show S01E01 - part1.mkv` and `- part2.mkv` with per-part copies, Jellyfin 12's own
+  episode grouping lists each copy part as a separate alternate version. That happens without
+  the plugin too, and the plugin does not change it.
+- **Season and episode numbers come from Jellyfin's metadata refresh.** The resolver sets the
+  episode's path, name, parts and versions. The season and episode numbers, and the series and
+  season it belongs to, are filled in by Jellyfin's normal metadata refresh from the path. Jellyfin
+  does the same for every episode it resolves from a folder listing. A name Jellyfin cannot parse
+  a number from still has no number after grouping. The copy joins the right episode, but grouping
+  cannot invent the number.
 
 When a scan swaps the primary of an existing episode (the second case), Jellyfin keeps the copy
 as an alternate version of the original. Watch state recorded against the copy stays on the
@@ -186,7 +218,7 @@ If it still appears twice, work through this in order:
    [troubleshooting](troubleshooting.md#the-plugin-vanished-after-an-update).
 2. Is `EnableVersionGrouping` actually true in the live config? Check with the API call in
    [configuration](configuration.md#checking-the-live-configuration), not the admin page.
-3. Is the library type **Movies**?
+3. Is the library type **Movies**? For a **Shows** library, is `EnableTvVersionGrouping` true as well?
 4. Does the folder path sit under one of your configured roots, using the path Jellyfin sees?
 5. Do the two filenames differ by *exactly* one configured suffix? A double space or a missing
    hyphen is enough to stop the pairing.
