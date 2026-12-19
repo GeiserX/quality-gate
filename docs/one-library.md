@@ -104,7 +104,9 @@ these is true:
   `VideoType` and `IsoType`, so the whole folder is left alone.
 - After ignoring samples, fewer than two candidate files remain.
 - **No actual pair was found.** The names are checked first, before anything is resolved, so a
-  folder with no copy in it costs a string comparison and nothing more.
+  folder whose file names cannot pair costs a string comparison and nothing more. Names that
+  could pair but turn out not to be two videos (a `- 720p.srt` beside its episode) are resolved
+  once and then left to Jellyfin.
 
 A pair whose original or copy is one part of a stack, such as `Film - part1.mkv`, is never
 merged. Jellyfin keeps a stacked version as an alternate through its first part, then finds the
