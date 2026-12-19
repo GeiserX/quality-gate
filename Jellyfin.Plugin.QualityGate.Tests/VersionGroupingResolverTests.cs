@@ -277,6 +277,22 @@ public class VersionGroupingResolverTests : IDisposable
     }
 
     [Fact]
+    public void Season_StubFile_IsLeftToJellyfinWithoutBlockingOtherPairs()
+    {
+        EnableShows();
+        var files = Files("Show S01E01.mkv", "Show S01E01 - 720p.mp4", "Show S01E02.dvd.disc");
+
+        var result = Resolve(files, CollectionType.tvshows);
+
+        Assert.NotNull(result);
+        var episode = (Video)Assert.Single(result!.Items);
+        Assert.Equal(Path.Combine(_tempDir, "Show S01E01.mkv"), episode.Path);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Show S01E01 - 720p.mp4") }, episode.LocalAlternateVersions);
+        var extra = Assert.Single(result.ExtraFiles);
+        Assert.Equal("Show S01E02.dvd.disc", extra.Name);
+    }
+
+    [Fact]
     public void Season_ThreeDFormatIsCarriedOntoTheEpisode()
     {
         EnableShows();
@@ -601,6 +617,30 @@ public class VersionGroupingResolverTests : IDisposable
         Assert.True(((Video)movie).IsInMixedFolder);
         var extra = Assert.Single(result.ExtraFiles);
         Assert.Equal("Blade Runner (1982).dvd.disc", extra.Name);
+    }
+
+    [Fact]
+    public void StubFile_AloneWithCopy_ClaimsNothing()
+    {
+        Enable();
+        var files = Files("Alien (1979).dvd.disc", "Alien (1979) - 720p.mkv");
+        Assert.Null(Resolve(files));
+    }
+
+    [Fact]
+    public void Movie_Sidecar_IsPreservedInExtraFiles()
+    {
+        Enable();
+        var files = Files("Alien (1979).mkv", "Alien (1979) - 720p.mkv", "Alien (1979).nfo");
+
+        var result = Resolve(files);
+
+        Assert.NotNull(result);
+        var movie = Assert.Single(result!.Items);
+        Assert.Equal(Path.Combine(_tempDir, "Alien (1979).mkv"), movie.Path);
+        Assert.Equal(new[] { Path.Combine(_tempDir, "Alien (1979) - 720p.mkv") }, ((Video)movie).LocalAlternateVersions);
+        var extra = Assert.Single(result.ExtraFiles);
+        Assert.Equal("Alien (1979).nfo", extra.Name);
     }
 
     [Fact]

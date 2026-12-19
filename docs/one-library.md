@@ -206,6 +206,12 @@ In practice this matters if people have been watching the encoded copies as if t
 own films. If that is your situation, migrate the play state first, or accept the loss
 deliberately.
 
+The same applies on upgrade when grouping is already switched on and a folder previously held back
+by an `.iso`, `.img`, `.strm` or stub file begins grouping on the first scan after updating:
+migrate play state from any standalone copies in that folder before scanning, or accept the loss.
+Switching grouping back off restores separate catalog entries, but does not guarantee recovery of
+prior watch state.
+
 Try it on a copy or a small test library before a library of thousands. The resolver is
 conservative and declines rather than guessing, but a library scan is a poor place to discover
 you meant a different suffix.
