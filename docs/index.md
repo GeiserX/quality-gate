@@ -1,4 +1,6 @@
 ---
+title: "Jellyfin Quality Gate plugin: cap video resolution per user"
+description: "Cap Jellyfin playback at 480p, 720p, 1080p, 1440p, or 4K per user by real video stream height, with version grouping and encode priority lists."
 hide:
   - navigation
 ---

@@ -1,3 +1,8 @@
+---
+title: "VPS and seedbox hosting discounts for running Jellyfin"
+description: "Linux VPS and managed seedbox options for hosting a Jellyfin server with Quality Gate, plus CashPilot and ways to support ongoing development."
+---
+
 # Useful tools & discounts
 
 Tools and discounts that pair well with Quality Gate, if you need a place to run the Jellyfin server it plugs into. You do not need any of them to use Quality Gate.

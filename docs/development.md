@@ -1,3 +1,8 @@
+---
+title: "Build Quality Gate with .NET 10, test, and publish releases"
+description: "Build and test the Jellyfin 12 plugin with the .NET 10 SDK, run strict Zensical docs checks, and cut versioned releases with derived manifest.json."
+---
+
 # Development
 
 ## Building from source

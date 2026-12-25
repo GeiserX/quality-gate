@@ -1,3 +1,8 @@
+---
+title: "Companion Jellyfin plugins, encoder, and related tools"
+description: "Explore companion Jellyfin tools by GeiserX: quality-gate-encoder for pre-encoding, smart-covers, whisper-subs, and jellyfin-telegram-channel-sync."
+---
+
 # Related projects
 
 The other Jellyfin projects in the same family. Each one works on its own; Quality Gate only

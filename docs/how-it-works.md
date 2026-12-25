@@ -1,3 +1,8 @@
+---
+title: "How ResolutionCapFilter enforces height caps in Jellyfin"
+description: "How playback negotiation, 403 refusals on streams and downloads, and API key policies work, and why most errors fail open while one fails closed."
+---
+
 # How it works
 
 What QualityGate registers, which requests it inspects, and what it does to them. Read this if

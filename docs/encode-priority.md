@@ -1,3 +1,8 @@
+---
+title: "Prioritise encodes for capped Jellyfin viewers automatically"
+description: "Generate JSON priority lists from Now Playing, Continue Watching, Next Up, and Favourites so quality-gate-encoder encodes capped viewers' media first."
+---
+
 # Encode priority
 
 Have your encoder make the copies capped viewers are about to watch first.

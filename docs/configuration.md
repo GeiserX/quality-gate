@@ -1,3 +1,8 @@
+---
+title: "Plugin settings, defaults, policy rules, and inert fields"
+description: "Reference for every Quality Gate setting in Jellyfin: MaxHeight policies, deny-all fail-closed rules, version grouping, encode priority, and legacy fields."
+---
+
 # Configuration
 
 Every setting QualityGate stores, what it does, and which ones do not restrict playback.
