@@ -1,6 +1,6 @@
 ---
 title: "How ResolutionCapFilter enforces height caps in Jellyfin"
-description: "See how PlaybackInfo negotiation, stream and download 403 refusals, legacy params parsing, API key policies, and fail-closed error handling work."
+description: "How playback negotiation, 403 refusals on streams and downloads, and API key policies work, and why most errors fail open while one fails closed."
 ---
 
 # How it works
