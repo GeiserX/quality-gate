@@ -1,3 +1,8 @@
+---
+title: "Install Quality Gate on Jellyfin 12 and verify a cap"
+description: "Add the plugin repository or install manually on Docker, Linux, Windows, or macOS, create a 720p policy, assign a user, and verify 403 refusals."
+---
+
 # Getting started
 
 This walks through installing QualityGate and capping one user at 720p. It takes about ten

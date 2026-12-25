@@ -1,3 +1,8 @@
+---
+title: "Fix missing caps, vanished plugins, 401 tokens, and intros"
+description: "Diagnose unapplied caps, deleted-policy denials, overlay-FS plugin purges, Jellyfin 12 auth headers, ungrouped copies, and duplicate intro videos."
+---
+
 # Troubleshooting
 
 Things that go wrong, in rough order of how much time they waste.

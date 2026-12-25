@@ -1,3 +1,8 @@
+---
+title: "Configure policies, user access, grouping, and priority UI"
+description: "Walk through the Quality Gate settings page in Jellyfin: resolution policies, User Access overrides, Version Grouping, Encode Priority, and playback checks."
+---
+
 # Usage
 
 The settings page, section by section. Open it under **Dashboard, Plugins, QualityGate**. The screenshots

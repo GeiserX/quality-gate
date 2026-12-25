@@ -1,3 +1,8 @@
+---
+title: "Group encoded copies with originals in one Jellyfin library"
+description: "Show Film.mkv and Film - 720p.mkv as one item in Jellyfin movies or shows libraries using exact suffix matching, path roots, and best-first ordering."
+---
+
 # One library, two qualities
 
 How to keep a smaller encode beside each original and have Jellyfin show them as one film with
