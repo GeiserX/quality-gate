@@ -119,7 +119,8 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
 
     /// <summary>
     /// Files whose real type cannot be told from the name alone — disc images, stubs, shortcuts.
-    /// Jellyfin inspects these to set VideoType and IsoType, so the folder is handed straight back.
+    /// Jellyfin inspects these to set VideoType and IsoType, so each one is left to the default
+    /// resolvers without blocking other pairs in the same folder.
     /// </summary>
     private static bool IsUnsupported(string name)
     {
@@ -172,7 +173,9 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
             }
             else if (IsUnsupported(child.Name))
             {
-                return null;
+                // Leave only this file to Jellyfin so one .iso/.img/.strm in a flat library
+                // never disables grouping for every other item in the folder.
+                leftOver.Add(child);
             }
             else if (!IsSampleRegex().IsMatch(child.Name))
             {
@@ -193,17 +196,35 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
             return GroupEpisodes(parent, candidates, leftOver, suffixes, collectionType);
         }
 
-        var videoInfos = candidates
-            .Select(i => VideoResolver.Resolve(i.FullName, i.IsDirectory, _namingOptions, true, parent.ContainingFolderPath))
-            .Where(f => f is not null)
-            .ToList();
+        var videoInfos = new List<VideoFileInfo>();
+        var keptCandidates = new List<FileSystemMetadata>(candidates.Count);
+        foreach (var candidate in candidates)
+        {
+            var info = VideoResolver.Resolve(candidate.FullName, candidate.IsDirectory, _namingOptions, true, parent.ContainingFolderPath);
+            if (info is null)
+            {
+                keptCandidates.Add(candidate);
+                continue;
+            }
 
-        if (videoInfos.Count < 2 || videoInfos.Any(v => v!.IsStub))
+            if (info.IsStub)
+            {
+                leftOver.Add(candidate);
+                continue;
+            }
+
+            keptCandidates.Add(candidate);
+            videoInfos.Add(info);
+        }
+
+        candidates = keptCandidates;
+
+        if (videoInfos.Count < 2)
         {
             return null;
         }
 
-        var groups = _videoListResolver.Resolve(videoInfos!, true, true, parent.ContainingFolderPath, collectionType);
+        var groups = _videoListResolver.Resolve(videoInfos, true, true, parent.ContainingFolderPath, collectionType);
 
         // Extras never pair, so they are excluded from the candidate list by holding a null path.
         var groupPaths = groups
@@ -230,7 +251,8 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
         }
 
         var emitted = groups.Count(g => g.ExtraType is null) - pairs.Count;
-        var isInMixedFolder = emitted > 1 || parent.IsTopParent;
+        var hasLeftOverMedia = leftOver.Any(f => !f.IsDirectory);
+        var isInMixedFolder = emitted > 1 || hasLeftOverMedia || parent.IsTopParent;
 
         var result = new MultiItemResolverResult { ExtraFiles = leftOver };
         var covered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -335,15 +357,10 @@ public partial class VersionGroupingResolver : IItemResolver, IMultiItemResolver
         foreach (var candidate in candidates)
         {
             var info = VideoResolver.Resolve(candidate.FullName, candidate.IsDirectory, _namingOptions, true, parent.ContainingFolderPath);
-            if (info is null)
+            if (info is null || info.IsStub)
             {
                 leftOver.Add(candidate);
                 continue;
-            }
-
-            if (info.IsStub)
-            {
-                return null;
             }
 
             videos.Add(candidate);
