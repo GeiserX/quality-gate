@@ -39,9 +39,12 @@ Rescan, or check the item's media info.
 to an empty user id, which matches no assignment, so **an API key is uncapped on every route unless
 you set one**. If you are testing with an API key rather than a user's access token, you are
 testing the wrong thing. Anonymous requests behave the same way. To cap them, set
-**API key and anonymous requests** in the admin page. If you already did and it is not taking
-effect, check that the policy it names still exists and is enabled: an unresolvable one leaves
-those requests uncapped by design.
+**API key and anonymous requests** in the admin page. If the policy it names is missing or
+disabled, playback negotiation and every
+[delivery route the filter gates](how-it-works.md#direct-delivery) refuse those requests instead of
+serving them uncapped. To restore them, select an enabled policy there, or **(Uncapped)** if you
+want no limit. Two Live TV routes are
+[not gated](configuration.md#a-policy-that-cannot-be-found-denies).
 
 **6. Read the log.** The filter is talkative on purpose. Search the Jellyfin log for
 `QualityGate`. When it acts you get lines naming the cap, the user and the policy, for example
@@ -125,9 +128,9 @@ plugin being absent, so check the header before concluding anything about the pl
 
 Covered in full at
 [one library, two qualities](one-library.md#checking-that-it-worked). The short version:
-confirm the flag is on in the live config, the library is a Movies library, the folder is under a
-configured root, the two names differ by exactly one configured suffix, and you have run a scan
-since saving.
+confirm the flag is on in the live config, the library is a Movies library (or a Shows library with
+**Also group episode copies in shows libraries** ticked), the folder is under a configured root,
+the two names differ by exactly one configured suffix, and you have run a scan since saving.
 
 ## A capped user can still download the original
 

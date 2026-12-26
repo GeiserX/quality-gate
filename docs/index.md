@@ -81,7 +81,7 @@ The screenshots come from a demo server running Jellyfin 12.1 with plugin 3.9.1.
 - Caps at 480p, 720p, 1080p, 1440p or 4K, checked against the item's video stream, never its filename.
 - One policy per user, a default for everyone else, and `Full access` to exempt someone. [API keys and anonymous requests](how-it-works.md#api-keys-are-not-capped) can be held to a policy of their own.
 - A capped user cannot direct-play, stream, download or fetch the original file; a within-cap copy plays as it is, and anything else arrives as a capped transcode.
-- Optional [version grouping](one-library.md) for movies libraries, rebuilt on every scan, and [encode priority](encode-priority.md) for the encoder that makes the copies.
+- Optional [version grouping](one-library.md) for movies libraries, and for shows libraries once you turn that on, rebuilt on every scan, and [encode priority](encode-priority.md) for the encoder that makes the copies.
 - A different intro video per policy, and a log line for every decision naming the user, the cap and the policy ([Configuration](configuration.md#per-policy)).
 
 ## How it runs
@@ -98,7 +98,7 @@ flowchart LR
     F -->|403 above the cap| C
 ```
 
-- The plugin registers one global MVC filter and one intro provider; nothing runs outside Jellyfin's own process. [How it works](how-it-works.md) lists every route it inspects.
+- The plugin registers one global MVC filter, one intro provider and one background service that refreshes the encode priority list; nothing runs outside Jellyfin's own process. [How it works](how-it-works.md) lists every route it inspects.
 - Negotiation gets a required `Height` condition, so Jellyfin itself offers the within-cap version or a capped transcode; the direct delivery routes answer `403` for an item above the cap.
 - Policies live in `config/plugins/configurations/Jellyfin.Plugin.QualityGate.xml`, outside the plugin folder, so an upgrade or a reinstall never touches them.
 
@@ -108,7 +108,7 @@ flowchart LR
 - One legacy HLS segment route cannot be mapped back to an item and is [not covered](how-it-works.md#the-one-route-that-is-not-covered).
 - If the plugin fails to load, every user is unrestricted and Jellyfin reports nothing. Watch that it stays **Active**; [Troubleshooting](troubleshooting.md#the-plugin-vanished-after-an-update) says how it can vanish.
 - Media Jellyfin has never probed has no height: it is allowed and logged, and negotiation still transcodes it at the cap.
-- Version grouping applies to movies libraries; Jellyfin already groups television on its own.
+- Version grouping leaves shows libraries alone until you tick [**Also group episode copies in shows libraries**](one-library.md#turning-it-on).
 
 ## Getting help
 
