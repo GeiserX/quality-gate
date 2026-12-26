@@ -40,8 +40,11 @@ to an empty user id, which matches no assignment, so **an API key is uncapped on
 you set one**. If you are testing with an API key rather than a user's access token, you are
 testing the wrong thing. Anonymous requests behave the same way. To cap them, set
 **API key and anonymous requests** in the admin page. If the policy it names is missing or
-disabled, those requests are refused, not served uncapped. See
-[the next section](#a-user-cannot-play-anything-after-i-deleted-or-disabled-their-policy).
+disabled, playback negotiation and every
+[delivery route the filter gates](how-it-works.md#direct-delivery) refuse those requests instead of
+serving them uncapped. To restore them, select an enabled policy there, or **(Uncapped)** if you
+want no limit. Two Live TV routes are
+[not gated](configuration.md#a-policy-that-cannot-be-found-denies).
 
 **6. Read the log.** The filter is talkative on purpose. Search the Jellyfin log for
 `QualityGate`. When it acts you get lines naming the cap, the user and the policy, for example

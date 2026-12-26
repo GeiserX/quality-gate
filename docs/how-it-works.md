@@ -15,8 +15,8 @@ you want to know whether the cap actually holds, or you are deciding how much to
 - `ResolutionCapFilter`, a global MVC filter that enforces the resolution cap.
 - `QualityGateIntroProvider`, an `IIntroProvider` that supplies per-policy intro videos.
 - `EncodePriorityEvents`, a background service that queues a refresh of the
-  [encode priority](encode-priority.md) list after a capped viewer starts playback or the settings
-  are saved.
+  [encode priority](encode-priority.md) list when the settings are saved. With encode priority
+  and `PriorityRefreshOnPlayback` on, it also does so after a capped viewer starts playback.
 
 `MediaSourceResultFilter` is in the assembly but deliberately not registered. Its
 filename-pattern rewriting has not been revalidated against the Jellyfin 12 ABI, and the
