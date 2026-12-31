@@ -1,6 +1,6 @@
 name: "QualityGate"
 guid: "9cab70ca-0af3-4d3a-adab-6a0df2496a33"
-version: "3.10.1.0"
+version: "3.10.2.0"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
 owner: "GeiserX"
@@ -11,6 +11,13 @@ imageUrl: "https://raw.githubusercontent.com/GeiserX/quality-gate/main/docs/imag
 artifacts:
   - Jellyfin.Plugin.QualityGate.dll
 changelog: |
+  ## v3.10.2.0
+  - A single .iso, .img, .strm or .disc file used to stop version grouping for the entire folder.
+    Jellyfin now handles those files individually. Quality Gate can group other movie or episode
+    copies in the same folder.
+  - If grouping is on, migrate watch history from those standalone copies before the first scan
+    after upgrading. Jellyfin keeps the original's history but does not transfer history from
+    the copies.
   ## v3.10.1.0
   - BEHAVIOUR CHANGE, back to 3.9: shows libraries are grouped only when the new "Also group
     episode copies in shows libraries" setting (`EnableTvVersionGrouping`) is on. It is off by
